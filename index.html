@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>癒見照護 HealTrace｜AI 傷口修復追蹤與照護系統</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome for clean medical & UI icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Fonts: Noto Sans TC -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #e2e8f0;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Hide scrollbar for clean mobile app appearance */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Viewfinder scanning animation */
+    @keyframes scanLine {
+      0% { top: 15%; opacity: 0.2; }
+      50% { top: 82%; opacity: 0.9; }
+      100% { top: 15%; opacity: 0.2; }
+    }
+    .animate-scan {
+      animation: scanLine 2.6s ease-in-out infinite;
+    }
+
+    /* Pulse ring for camera guide */
+    @keyframes pulseRing {
+      0% { transform: scale(0.98); opacity: 0.7; }
+      50% { transform: scale(1.02); opacity: 1; }
+      100% { transform: scale(0.98); opacity: 0.7; }
+    }
+    .animate-guide {
+      animation: pulseRing 2.5s ease-in-out infinite;
+    }
+
+    /* Smooth fade transition */
+    .fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center items-center sm:py-4 bg-slate-200 text-slate-800">
+
+  <!-- Mobile App Container -->
+  <div id="app-shell" class="w-full max-w-[430px] h-[100dvh] sm:h-[850px] bg-slate-50 sm:rounded-[36px] sm:shadow-2xl sm:border-[6px] sm:border-slate-800 flex flex-col overflow-hidden relative">
+
+    <!-- Top App Header -->
+    <header class="bg-white border-b border-slate-100 px-5 pt-4 pb-3 flex items-center justify-between shrink-0 z-20">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm">
+          <i class="fa-solid fa-heart-pulse text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-bold text-slate-900 text-base tracking-tight">癒見照護</h1>
+            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">HealTrace</span>
+          </div>
+          <p class="text-[11px] text-slate-400">AI 傷口修復追蹤與居家照護系統</p>
+        </div>
+      </div>
+
+      <!-- Family Sync / Notification Badge -->
+      <button onclick="showToast('已開啟「家屬遠端守護連線」：每次拍照分析將同步推播給緊急聯絡人（王小姐）')" class="flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1.5 rounded-full text-xs font-medium transition border border-emerald-200">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span>家屬連線中</span>
+      </button>
+    </header>
+
+    <!-- Main Scrollable Viewport -->
+    <main id="main-content" class="flex-1 overflow-y-auto no-scrollbar pb-24">
+      <!-- Dynamic Tab Content Injected Here -->
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bg-white/95 backdrop-blur border-t border-slate-200 px-2 py-2 flex justify-around items-center shrink-0 z-20">
+      <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn flex flex-col items-center justify-center w-16 py-1 rounded-xl text-teal-600 transition">
+        <i class="fa-solid fa-chart-line text-lg mb-0.5"></i>
+        <span class="text-[11px] font-semibold">首頁追蹤</span>
+      </button>
+
+      <button onclick="switchTab('camera')" id="nav-camera" class="nav-btn flex flex-col items-center justify-center w-20 py-1 rounded-xl text-slate-400 hover:text-teal-600 transition relative">
+        <div class="w-11 h-11 -mt-5 rounded-full bg-teal-600 text-white shadow-lg shadow-teal-600/30 flex items-center justify-center border-4 border-white mb-0.5">
+          <i class="fa-solid fa-camera text-base"></i>
+        </div>
+        <span class="text-[11px] font-semibold">AI 拍照分析</span>
+      </button>
+
+      <button onclick="switchTab('guide')" id="nav-guide" class="nav-btn flex flex-col items-center justify-center w-16 py-1 rounded-xl text-slate-400 hover:text-teal-600 transition">
+        <i class="fa-solid fa-kit-medical text-lg mb-0.5"></i>
+        <span class="text-[11px] font-medium">照護衛教</span>
+      </button>
+
+      <button onclick="switchTab('database')" id="nav-database" class="nav-btn flex flex-col items-center justify-center w-16 py-1 rounded-xl text-slate-400 hover:text-teal-600 transition">
+        <i class="fa-solid fa-database text-lg mb-0.5"></i>
+        <span class="text-[11px] font-medium">資料庫架構</span>
+      </button>
+    </nav>
+
+    <!-- Toast Notification Banner (Replaces alert) -->
+    <div id="toast-box" class="hidden absolute top-16 left-4 right-4 bg-slate-900/95 text-white text-xs px-4 py-3 rounded-xl shadow-xl z-50 flex items-start gap-2.5 fade-in">
+      <i class="fa-solid fa-circle-info text-teal-400 mt-0.5 text-sm"></i>
+      <span id="toast-message" class="leading-relaxed flex-1"></span>
+    </div>
+
+    <!-- Modal Container (For Doctor Summary & Add Wound) -->
+    <div id="modal-backdrop" class="hidden absolute inset-0 bg-slate-900/60 backdrop-blur-xs z-40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div id="modal-content" class="bg-white w-full max-h-[90%] rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-y-auto no-scrollbar p-5 fade-in">
+        <!-- Modal dynamic body -->
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 系統資料狀態與模擬資料庫 (Relational Schema)
+    // ==========================================
+    const apiKey = ""; // Canvas runtime automatically supplies API key when empty
+
+    const appState = {
+      activeTab: 'dashboard',
+      activeWoundId: 'W-001',
+      // 資料表 1: Users (使用者與緊急聯絡人)
+      users: [
+        {
+          userId: 'U-1001',
+          name: '陳小明',
+          age: 24,
+          emergencyContact: '王小姐 (家屬連線已開啟)',
+          reminderTime: '20:30'
+        }
+      ],
+      // 資料表 2: Wounds (傷口建檔資料)
+      wounds: [
+        {
+          woundId: 'W-001',
+          userId: 'U-1001',
+          title: '右膝運動擦傷',
+          location: '右膝前側',
+          injuryType: '急性擦傷 / 表皮缺損',
+          createdDate: '2026-11-20',
+          status: 'healing', // healing | warning | danger
+          currentScore: 82
+        },
+        {
+          woundId: 'W-002',
+          userId: 'U-1001',
+          title: '左手背術後縫合口',
+          location: '左手背',
+          injuryType: '外科術後縫合傷口',
+          createdDate: '2026-11-23',
+          status: 'healing',
+          currentScore: 68
+        }
+      ],
+      // 資料表 3: CheckIns (每次拍照與 AI 結構化分析紀錄)
+      checkIns: [
+        {
+          checkInId: 'C-101',
+          woundId: 'W-001',
+          date: '2026-11-20 19:15',
+          dayLabel: 'Day 1',
+          score: 25,
+          riskLevel: 'yellow',
+          riskText: '初期發炎觀察',
+          trendText: '基準建檔日，表皮破損伴隨輕微組織液滲出',
+          features: {
+            color: '鮮紅色基底 75%、周圍微紅 25%',
+            margin: '邊緣不規則，輕微紅腫範圍約 3.2cm',
+            exudate: '中等量清澈組織液，無膿性分泌物'
+          },
+          careAdvice: '建議使用無菌生理食鹽水由內向外環形清潔，覆蓋親水性人工皮吸收滲液。',
+          visualStage: 'day1'
+        },
+        {
+          checkInId: 'C-102',
+          woundId: 'W-001',
+          date: '2026-11-23 20:10',
+          dayLabel: 'Day 4',
+          score: 56,
+          riskLevel: 'green',
+          riskText: '癒合進展中',
+          trendText: '較上次面積縮小約 22%，周圍紅腫明顯消退',
+          features: {
+            color: '粉紅肉芽組織 85%、薄層新生上皮 15%',
+            margin: '邊緣開始向中心收縮，紅腫消退',
+            exudate: '微量濕潤，滲液大幅減少'
+          },
+          careAdvice: '肉芽組織生長良好，請勿強行撕除新生薄皮，維持濕潤療創並避免膝蓋過度彎曲拉扯。',
+          visualStage: 'day4'
+        },
+        {
+          checkInId: 'C-103',
+          woundId: 'W-001',
+          date: '2026-11-27 09:30',
+          dayLabel: 'Day 8',
+          score: 82,
+          riskLevel: 'green',
+          riskText: '癒合良好',
+          trendText: '較上次再縮小 30%，新生粉嫩表皮覆蓋率達八成',
+          features: {
+            color: '新生粉紅上皮 90%、淡紅痕跡 10%',
+            margin: '邊緣平整閉合，無紅腫熱痛跡象',
+            exudate: '表面乾爽微潤，無滲液'
+          },
+          careAdvice: '已進入成熟修復期，可改用透氣敷料保護並注意防曬，減少色素沉澱。',
+          visualStage: 'day8'
+        },
+        {
+          checkInId: 'C-201',
+          woundId: 'W-002',
+          date: '2026-11-24 21:00',
+          dayLabel: 'Day 2',
+          score: 45,
+          riskLevel: 'green',
+          riskText: '術後穩定',
+          trendText: '縫合線對合整齊，無異常滲血',
+          features: {
+            color: '線性切口粉紅 90%、縫線周圍微紅 10%',
+            margin: '切口對合良好，無張力裂開',
+            exudate: '乾燥無滲液'
+          },
+          careAdvice: '保持傷口乾燥清潔，覆蓋無菌紗布避免手部活動摩擦縫線。',
+          visualStage: 'suture1'
+        },
+        {
+          checkInId: 'C-202',
+          woundId: 'W-002',
+          date: '2026-11-27 10:15',
+          dayLabel: 'Day 5',
+          score: 68,
+          riskLevel: 'green',
+          riskText: '癒合良好',
+          trendText: '紅腫完全消退，等待預約拆線',
+          features: {
+            color: '淡粉紅癒合線 95%',
+            margin: '邊緣緊密癒合，無紅腫',
+            exudate: '完全乾燥'
+          },
+          careAdvice: '恢復狀況佳，可依醫師預約時間回診評估拆線。',
+          visualStage: 'suture2'
+        }
+      ],
+      // 暫存 AI 拍照分析結果
+      cameraState: {
+        mode: 'camera', // 'camera' (即時鏡頭) | 'preview' (已擷取/上傳照片) | 'demo' (課堂模擬)
+        isCameraActive: false,
+        facingMode: 'environment', // 'environment' (後鏡頭) | 'user' (前鏡頭)
+        cameraError: null,
+        selectedPreset: 'good',
+        uploadedImageBase64: null,
+        uploadedImageMimeType: 'image/jpeg',
+        uploadedImageDataUrl: null,
+        isAnalyzing: false,
+        analysisResult: null
+      },
+      // 衛教頁面互動狀態
+      guideState: {
+        woundType: 'abrasion', // abrasion | surgical | burn | blister
+        exudateLevel: 'low'    // dry | low | high
+      }
+    };
+
+    // ==========================================
+    // 2. 共用工具函式與視覺元件生成器
+    // ==========================================
+    let toastTimer = null;
+    function showToast(message) {
+      const box = document.getElementById('toast-box');
+      const msg = document.getElementById('toast-message');
+      msg.textContent = message;
+      box.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 3600);
+    }
+
+    function openModal(htmlContent) {
+      const backdrop = document.getElementById('modal-backdrop');
+      const content = document.getElementById('modal-content');
+      content.innerHTML = htmlContent;
+      backdrop.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.add('hidden');
+    }
+
+    // 傷口模擬視覺圖 (使用 SVG 繪製皮膚與不同修復階段特徵，避免外部圖片失效)
+    function renderWoundIllustrationSVG(stage, customImage = null) {
+      if (customImage) {
+        return `<img src="${customImage}" alt="Wound photo" class="w-full h-full object-cover" />`;
+      }
+
+      const configs = {
+        day1: {
+          bg: '#f5d0b5',
+          halo: '#ef4444',
+          haloOpacity: '0.35',
+          core: '#dc2626',
+          inner: '#f87171',
+          scale: '1.15',
+          label: '初期紅腫與滲液'
+        },
+        day4: {
+          bg: '#f5d0b5',
+          halo: '#fb923c',
+          haloOpacity: '0.22',
+          core: '#f43f5e',
+          inner: '#fda4af',
+          scale: '0.92',
+          label: '肉芽組織增生中'
+        },
+        day8: {
+          bg: '#f5d0b5',
+          halo: '#f472b6',
+          haloOpacity: '0.12',
+          core: '#fb7185',
+          inner: '#fecdd3',
+          scale: '0.68',
+          label: '新生粉紅上皮覆蓋'
+        },
+        warning: {
+          bg: '#f5d0b5',
+          halo: '#f59e0b',
+          haloOpacity: '0.45',
+          core: '#e11d48',
+          inner: '#fde047',
+          scale: '1.05',
+          label: '邊緣微紅 / 滲液略增'
+        },
+        danger: {
+          bg: '#f3c6a8',
+          halo: '#b91c1c',
+          haloOpacity: '0.65',
+          core: '#991b1b',
+          inner: '#eab308',
+          scale: '1.3',
+          label: '紅腫擴散 / 疑似膿性分泌'
+        },
+        suture1: {
+          bg: '#f5d0b5',
+          halo: '#f87171',
+          haloOpacity: '0.2',
+          core: '#be123c',
+          inner: '#fda4af',
+          scale: '0.85',
+          isSuture: true,
+          label: '術後縫線對合整齊'
+        },
+        suture2: {
+          bg: '#f5d0b5',
+          halo: '#fda4af',
+          haloOpacity: '0.1',
+          core: '#f43f5e',
+          inner: '#ffe4e6',
+          scale: '0.75',
+          isSuture: true,
+          label: '切口乾燥癒合良好'
+        }
+      };
+
+      const c = configs[stage] || configs.day8;
+
+      if (c.isSuture) {
+        return `
+          <svg viewBox="0 0 200 140" class="w-full h-full object-cover">
+            <rect width="200" height="140" fill="${c.bg}" />
+            <ellipse cx="100" cy="70" rx="68" ry="26" fill="${c.halo}" opacity="${c.haloOpacity}" />
+            <line x1="48" y1="70" x2="152" y2="70" stroke="${c.core}" stroke-width="3.5" stroke-linecap="round" />
+            <g stroke="#1e293b" stroke-width="2" stroke-linecap="round">
+              <line x1="65" y1="58" x2="65" y2="82" />
+              <line x1="82" y1="57" x2="82" y2="83" />
+              <line x1="100" y1="56" x2="100" y2="84" />
+              <line x1="118" y1="57" x2="118" y2="83" />
+              <line x1="135" y1="58" x2="135" y2="82" />
+            </g>
+          </svg>
+        `;
+      }
+
+      return `
+        <svg viewBox="0 0 200 140" class="w-full h-full object-cover">
+          <rect width="200" height="140" fill="${c.bg}" />
+          <!-- 膚色紋理點綴 -->
+          <circle cx="30" cy="30" r="1.5" fill="#d9a78b" opacity="0.5" />
+          <circle cx="170" cy="110" r="2" fill="#d9a78b" opacity="0.5" />
+          <circle cx="160" cy="28" r="1.5" fill="#d9a78b" opacity="0.5" />
+          <!-- 周圍紅暈範圍 -->
+          <g transform="translate(100,70) scale(${c.scale}) translate(-100,-70)">
+            <ellipse cx="100" cy="70" rx="58" ry="42" fill="${c.halo}" opacity="${c.haloOpacity}" />
+            <!-- 傷口主體形狀 -->
+            <path d="M68,66 C72,46 118,42 130,62 C142,82 118,98 94,95 C72,92 64,84 68,66 Z" fill="${c.core}" opacity="0.88" />
+            <!-- 內部肉芽或滲液層 -->
+            <path d="M78,68 C82,55 112,53 120,66 C126,78 110,87 94,85 C80,83 75,78 78,68 Z" fill="${c.inner}" opacity="0.85" />
+          </g>
+        </svg>
+      `;
+    }
+
+    function getRiskBadgeHTML(riskLevel, text) {
+      if (riskLevel === 'green') {
+        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>${text}</span>`;
+      }
+      if (riskLevel === 'yellow') {
+        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>${text}</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span>${text}</span>`;
+    }
+
+    // ==========================================
+    // 3. 分頁切換與主畫面渲染邏輯
+    // ==========================================
+    function switchTab(tabName) {
+      // 離開拍照分頁時自動關閉鏡頭，節省電力與釋放硬體資源
+      if (appState.activeTab === 'camera' && tabName !== 'camera') {
+        stopCameraStream();
+      }
+
+      appState.activeTab = tabName;
+
+      // Update nav button styles
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('text-teal-600');
+        btn.classList.add('text-slate-400');
+      });
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('text-slate-400');
+        activeBtn.classList.add('text-teal-600');
+      }
+
+      renderMainContent();
+
+      // 進入拍照分頁時若尚未有擷取照片，自動嘗試啟動相機
+      if (tabName === 'camera' && !appState.cameraState.uploadedImageDataUrl && appState.cameraState.mode === 'camera') {
+        startCameraStream();
+      }
+    }
+
+    function renderMainContent() {
+      const container = document.getElementById('main-content');
+      if (appState.activeTab === 'dashboard') {
+        container.innerHTML = renderDashboardTab();
+      } else if (appState.activeTab === 'camera') {
+        container.innerHTML = renderCameraTab();
+      } else if (appState.activeTab === 'guide') {
+        container.innerHTML = renderGuideTab();
+      } else if (appState.activeTab === 'database') {
+        container.innerHTML = renderDatabaseTab();
+      }
+    }
+
+    // ==========================================
+    // 4. 分頁一：首頁傷口追蹤儀表板 (Dashboard)
+    // ==========================================
+    function selectWound(woundId) {
+      appState.activeWoundId = woundId;
+      renderMainContent();
+    }
+
+    function renderDashboardTab() {
+      const activeWound = appState.wounds.find(w => w.woundId === appState.activeWoundId) || appState.wounds[0];
+      const records = appState.checkIns.filter(c => c.woundId === activeWound.woundId);
+      const latestRecord = records[records.length - 1];
+
+      // 傷口選擇膠囊列
+      const woundPillsHTML = appState.wounds.map(w => {
+        const isSelected = w.woundId === activeWound.woundId;
+        return `
+          <button onclick="selectWound('${w.woundId}')" class="px-3.5 py-2 rounded-2xl text-xs font-semibold whitespace-nowrap transition flex items-center gap-2 border ${
+            isSelected
+              ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+              : 'bg-white text-slate-600 border-slate-200 hover:border-teal-300'
+          }">
+            <i class="fa-solid fa-bandage ${isSelected ? 'text-teal-200' : 'text-teal-600'}"></i>
+            <span>${w.title}</span>
+          </button>
+        `;
+      }).join('');
+
+      // 繪製癒合進度折線圖 (SVG)
+      const chartSVG = buildHealingTrendSVG(records);
+
+      // 歷史時間軸紀錄卡片
+      const timelineHTML = [...records].reverse().map((rec, idx) => {
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-xs flex gap-3 items-start">
+            <div class="w-20 h-20 rounded-xl overflow-hidden shrink-0 border border-slate-200 relative bg-amber-50">
+              ${renderWoundIllustrationSVG(rec.visualStage, rec.customImage)}
+              <span class="absolute bottom-1 left-1 bg-slate-900/75 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">${rec.dayLabel}</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <span class="text-xs font-bold text-slate-800">${rec.date.split(' ')[0]}</span>
+                ${getRiskBadgeHTML(rec.riskLevel, rec.riskText)}
+              </div>
+              <p class="text-xs text-slate-600 leading-snug mb-1.5">${rec.trendText}</p>
+              <div class="flex items-center justify-between text-[11px] text-slate-400">
+                <span>癒合指數：<strong class="text-teal-600">${rec.score}%</strong></span>
+                ${idx === 0 ? '<span class="text-teal-600 font-medium">最新紀錄</span>' : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="p-4 space-y-4 fade-in">
+          <!-- 傷口切換與新增列 -->
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            ${woundPillsHTML}
+            <button onclick="openNewWoundModal()" class="px-3 py-2 rounded-2xl text-xs font-semibold whitespace-nowrap bg-slate-100 hover:bg-slate-200 text-slate-600 border border-dashed border-slate-300 transition flex items-center gap-1">
+              <i class="fa-solid fa-plus"></i> 新增傷口
+            </button>
+          </div>
+
+          <!-- 傷口總覽與癒合進度主卡片 -->
+          <div class="bg-white rounded-3xl p-4 shadow-xs border border-slate-100">
+            <div class="flex items-start justify-between mb-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-base font-bold text-slate-900">${activeWound.title}</h2>
+                  <span class="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">${activeWound.location}</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">${activeWound.injuryType} · 建檔於 ${activeWound.createdDate}</p>
+              </div>
+              <div class="text-right">
+                <div class="text-2xl font-extrabold text-teal-600 leading-none">${latestRecord ? latestRecord.score : activeWound.currentScore}<span class="text-xs font-semibold">%</span></div>
+                <span class="text-[10px] text-slate-400">綜合癒合指數</span>
+              </div>
+            </div>
+
+            <!-- 癒合進度條 -->
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-3">
+              <div class="h-full bg-gradient-to-r from-teal-400 to-emerald-500 rounded-full transition-all duration-500" style="width: ${latestRecord ? latestRecord.score : activeWound.currentScore}%"></div>
+            </div>
+
+            <!-- AI 最新重點提示框 -->
+            ${latestRecord ? `
+              <div class="bg-teal-50/70 border border-teal-100 rounded-2xl p-3 flex items-start gap-2.5">
+                <i class="fa-solid fa-sparkles text-teal-600 mt-0.5 text-sm"></i>
+                <div class="text-xs text-slate-700 leading-relaxed">
+                  <span class="font-bold text-teal-800">最新 AI 評估：</span>${latestRecord.careAdvice}
+                </div>
+              </div>
+            ` : ''}
+
+            <!-- 雙快捷行動按鈕 -->
+            <div class="grid grid-cols-2 gap-2.5 mt-3.5">
+              <button onclick="switchTab('camera')" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold py-2.5 px-3 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-camera"></i> 今日拍照追蹤
+              </button>
+              <button onclick="openDoctorReportModal()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold py-2.5 px-3 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-file-medical"></i> 生成回診懶人包
+              </button>
+            </div>
+          </div>
+
+          <!-- 癒合趨勢折線圖卡片 -->
+          <div class="bg-white rounded-3xl p-4 shadow-xs border border-slate-100">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-chart-area text-teal-600"></i> 癒合趨勢量化曲線
+              </h3>
+              <span class="text-[11px] text-slate-400">共 ${records.length} 次影像紀錄</span>
+            </div>
+            ${chartSVG}
+          </div>
+
+          <!-- 換藥提醒與時間軸紀錄 -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="text-sm font-bold text-slate-800">歷史影像對比時間軸</h3>
+              <button onclick="showToast('已設定每日 20:30 換藥與拍照推播提醒')" class="text-xs text-teal-600 font-medium hover:underline flex items-center gap-1">
+                <i class="fa-regular fa-bell"></i> 20:30 換藥提醒
+              </button>
+            </div>
+            ${timelineHTML}
+          </div>
+        </div>
+      `;
+    }
+
+    function buildHealingTrendSVG(records) {
+      if (!records || records.length === 0) {
+        return `<p class="text-xs text-slate-400 py-6 text-center">尚無足夠紀錄繪製曲線</p>`;
+      }
+      const width = 340;
+      const height = 115;
+      const padX = 28;
+      const padY = 20;
+      const usableW = width - padX * 2;
+      const usableH = height - padY * 2;
+
+      const points = records.map((r, i) => {
+        const x = records.length === 1 ? width / 2 : padX + (i / (records.length - 1)) * usableW;
+        const y = padY + usableH - (r.score / 100) * usableH;
+        return { x, y, score: r.score, label: r.dayLabel, risk: r.riskLevel };
+      });
+
+      const polylinePoints = points.map(p => `${p.x},${p.y}`).join(' ');
+      const areaPoints = `${points[0].x},${height - padY} ${polylinePoints} ${points[points.length - 1].x},${height - padY}`;
+
+      const dotsSVG = points.map(p => {
+        const dotColor = p.risk === 'red' ? '#e11d48' : p.risk === 'yellow' ? '#f59e0b' : '#0d9488';
+        return `
+          <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#ffffff" stroke="${dotColor}" stroke-width="2.5" />
+          <text x="${p.x}" y="${p.y - 8}" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">${p.score}%</text>
+          <text x="${p.x}" y="${height - 4}" text-anchor="middle" font-size="10" fill="#64748b">${p.label}</text>
+        `;
+      }).join('');
+
+      return `
+        <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto overflow-visible">
+          <defs>
+            <linearGradient id="healGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#14b8a6" stop-opacity="0.0" />
+            </linearGradient>
+          </defs>
+          <!-- 輔助水平線 -->
+          <line x1="${padX}" y1="${padY}" x2="${width - padX}" y2="${padY}" stroke="#f1f5f9" stroke-dasharray="3,3" />
+          <line x1="${padX}" y1="${padY + usableH / 2}" x2="${width - padX}" y2="${padY + usableH / 2}" stroke="#f1f5f9" stroke-dasharray="3,3" />
+          <line x1="${padX}" y1="${height - padY}" x2="${width - padX}" y2="${height - padY}" stroke="#e2e8f0" />
+          <!-- 面積與折線 -->
+          ${points.length > 1 ? `<polygon points="${areaPoints}" fill="url(#healGrad)" />` : ''}
+          ${points.length > 1 ? `<polyline fill="none" stroke="#0d9488" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${polylinePoints}" />` : ''}
+          ${dotsSVG}
+        </svg>
+      `;
+    }
+
+    // ==========================================
+    // 5. 分頁二：AI 拍照分析 (Real Camera & AI Vision)
+    // ==========================================
+    window._activeMediaStream = null;
+
+    async function startCameraStream() {
+      const cs = appState.cameraState;
+      cs.mode = 'camera';
+      cs.cameraError = null;
+      cs.uploadedImageDataUrl = null;
+      cs.uploadedImageBase64 = null;
+      cs.analysisResult = null;
+
+      stopCameraStream(false);
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        cs.cameraError = '目前瀏覽器或環境不支援即時相機串流，請改用「相簿上傳 / 系統相機拍照」功能。';
+        cs.isCameraActive = false;
+        renderMainContent();
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: cs.facingMode },
+            width: { ideal: 1280 },
+            height: { ideal: 960 }
+          },
+          audio: false
+        });
+        window._activeMediaStream = stream;
+        cs.isCameraActive = true;
+        renderMainContent();
+
+        // 等待 DOM 渲染完成後將串流綁定至 <video>
+        requestAnimationFrame(() => {
+          const videoEl = document.getElementById('live-camera-video');
+          if (videoEl && window._activeMediaStream) {
+            videoEl.srcObject = window._activeMediaStream;
+            videoEl.play().catch(() => {});
+          }
+        });
+      } catch (err) {
+        cs.isCameraActive = false;
+        cs.cameraError = '無法開啟相機權限（可能未授權或裝置無可用鏡頭），您仍可點擊下方按鈕直接拍攝或上傳照片。';
+        renderMainContent();
+      }
+    }
+
+    function stopCameraStream(updateState = true) {
+      if (window._activeMediaStream) {
+        window._activeMediaStream.getTracks().forEach(track => track.stop());
+        window._activeMediaStream = null;
+      }
+      if (updateState) {
+        appState.cameraState.isCameraActive = false;
+      }
+    }
+
+    function switchCameraFacing() {
+      appState.cameraState.facingMode =
+        appState.cameraState.facingMode === 'environment' ? 'user' : 'environment';
+      startCameraStream();
+    }
+
+    function capturePhotoFromStream() {
+      const videoEl = document.getElementById('live-camera-video');
+      if (!videoEl || !videoEl.videoWidth) {
+        showToast('相機畫面尚未就緒，請稍候再試或使用下方上傳拍照');
+        return;
+      }
+
+      // 透過隱藏 Canvas 擷取高畫質影格並限制最大邊長以加快 AI 傳輸速度
+      const canvas = document.createElement('canvas');
+      const maxDim = 1024;
+      let w = videoEl.videoWidth;
+      let h = videoEl.videoHeight;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(videoEl, 0, 0, w, h);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      const base64 = dataUrl.split(',')[1];
+
+      stopCameraStream();
+      const cs = appState.cameraState;
+      cs.mode = 'preview';
+      cs.uploadedImageDataUrl = dataUrl;
+      cs.uploadedImageBase64 = base64;
+      cs.uploadedImageMimeType = 'image/jpeg';
+      cs.analysisResult = null;
+
+      renderMainContent();
+      // 拍照後立即自動啟動真實 AI 影像辨識
+      runAIAnalysis();
+    }
+
+    function renderCameraTab() {
+      const activeWound = appState.wounds.find(w => w.woundId === appState.activeWoundId) || appState.wounds[0];
+      const cs = appState.cameraState;
+
+      // 預覽畫面內容：即時相機串流 / 實拍照片預覽 / 錯誤提示或課堂樣本
+      let previewContent = '';
+      if (cs.mode === 'camera' && cs.isCameraActive) {
+        previewContent = `
+          <video id="live-camera-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+        `;
+      } else if (cs.uploadedImageDataUrl) {
+        previewContent = `<img src="${cs.uploadedImageDataUrl}" class="w-full h-full object-cover" alt="Captured wound" />`;
+      } else if (cs.mode === 'demo') {
+        const stageMap = { good: 'day8', warning: 'warning', danger: 'danger' };
+        previewContent = renderWoundIllustrationSVG(stageMap[cs.selectedPreset] || 'day8');
+      } else {
+        previewContent = `
+          <div class="w-full h-full flex flex-col items-center justify-center p-6 text-center text-slate-300 bg-slate-900 space-y-3">
+            <div class="w-12 h-12 rounded-full bg-slate-800 text-teal-400 flex items-center justify-center">
+              <i class="fa-solid fa-camera-slash text-xl"></i>
+            </div>
+            <p class="text-xs leading-relaxed text-slate-300">${cs.cameraError || '相機待命中，請點擊下方按鈕開啟鏡頭或直接拍照上傳'}</p>
+            <button onclick="startCameraStream()" class="px-3.5 py-1.5 rounded-full bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold transition">
+              <i class="fa-solid fa-rotate-right mr-1"></i> 重新開啟相機
+            </button>
+          </div>
+        `;
+      }
+
+      // 分析結果卡片
+      let resultCardHTML = '';
+      if (cs.isAnalyzing) {
+        resultCardHTML = `
+          <div class="bg-white rounded-2xl p-6 border border-teal-100 shadow-sm text-center space-y-3 fade-in">
+            <div class="w-12 h-12 rounded-full bg-teal-50 text-teal-600 flex items-center justify-center mx-auto animate-spin">
+              <i class="fa-solid fa-spinner text-xl"></i>
+            </div>
+            <div>
+              <h4 class="text-sm font-bold text-slate-800">Gemini 多模態視覺 AI 正在分析實拍影像...</h4>
+              <p class="text-xs text-slate-500 mt-1">正在比對歷史紀錄、判讀組織顏色分佈、邊緣紅腫與滲液狀態</p>
+            </div>
+          </div>
+        `;
+      } else if (cs.analysisResult) {
+        const res = cs.analysisResult;
+        const alertBannerStyle =
+          res.riskLevel === 'red'
+            ? 'bg-rose-50 border-rose-200 text-rose-800'
+            : res.riskLevel === 'yellow'
+            ? 'bg-amber-50 border-amber-200 text-amber-800'
+            : 'bg-emerald-50 border-emerald-200 text-emerald-800';
+
+        resultCardHTML = `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-md space-y-3.5 fade-in">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-lg bg-teal-600 text-white flex items-center justify-center text-xs">
+                  <i class="fa-solid fa-robot"></i>
+                </span>
+                <div>
+                  <h4 class="text-sm font-bold text-slate-800">AI 傷口特徵評估報告</h4>
+                  <p class="text-[10px] text-slate-400">比對對象：${activeWound.title} 歷史紀錄</p>
+                </div>
+              </div>
+              ${getRiskBadgeHTML(res.riskLevel, res.riskText)}
+            </div>
+
+            <!-- 癒合分數與趨勢 -->
+            <div class="p-3 rounded-xl border ${alertBannerStyle}">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-xs font-bold">預估癒合進度指數</span>
+                <span class="text-lg font-extrabold">${res.score}%</span>
+              </div>
+              <p class="text-xs font-medium leading-relaxed">${res.trendText}</p>
+            </div>
+
+            <!-- 結構化特徵拆解 -->
+            <div class="space-y-2 text-xs">
+              <div class="bg-slate-50 p-2.5 rounded-xl">
+                <span class="font-bold text-slate-700 block mb-0.5"><i class="fa-solid fa-palette text-teal-600 mr-1"></i> 顏色與組織分佈</span>
+                <span class="text-slate-600">${res.features.color}</span>
+              </div>
+              <div class="bg-slate-50 p-2.5 rounded-xl">
+                <span class="font-bold text-slate-700 block mb-0.5"><i class="fa-solid fa-expand text-teal-600 mr-1"></i> 邊緣收縮與紅腫</span>
+                <span class="text-slate-600">${res.features.margin}</span>
+              </div>
+              <div class="bg-slate-50 p-2.5 rounded-xl">
+                <span class="font-bold text-slate-700 block mb-0.5"><i class="fa-solid fa-droplet text-teal-600 mr-1"></i> 滲液與表面狀態</span>
+                <span class="text-slate-600">${res.features.exudate}</span>
+              </div>
+            </div>
+
+            <!-- 個人化換藥與敷料建議 -->
+            <div class="bg-teal-50/70 border border-teal-100 p-3 rounded-xl">
+              <div class="text-xs font-bold text-teal-800 mb-1">
+                <i class="fa-solid fa-hand-holding-medical mr-1"></i> AI 照護與敷料建議
+              </div>
+              <p class="text-xs text-teal-900 leading-relaxed">${res.careAdvice}</p>
+            </div>
+
+            <!-- 存入資料庫按鈕 -->
+            <button onclick="saveAnalysisToDatabase()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm py-3 rounded-xl shadow-md shadow-teal-600/20 transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-database"></i> 確認並存入傷口追蹤資料庫
+            </button>
+
+            <p class="text-[10px] text-center text-slate-400">
+              ※ 本系統 AI 評估僅供居家照護追蹤與回診參考，非正式醫療診斷。
+            </p>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="p-4 space-y-4 fade-in">
+          <!-- 目前目標傷口提示 -->
+          <div class="bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-crosshairs text-teal-600"></i>
+              <span class="text-xs text-slate-500">追蹤目標：</span>
+              <span class="text-xs font-bold text-slate-800">${activeWound.title}</span>
+            </div>
+            <span class="text-[11px] text-teal-600 font-medium">${cs.isCameraActive ? '🔴 即時鏡頭已啟動' : '實拍辨識模式'}</span>
+          </div>
+
+          <!-- 引導式取景框 (Guided Viewfinder) -->
+          <div class="relative w-full h-72 rounded-3xl overflow-hidden bg-slate-900 shadow-inner border-2 border-slate-800">
+            <!-- 影像預覽底圖 -->
+            <div class="w-full h-full">
+              ${previewContent}
+            </div>
+
+            <!-- 半透明引導對齊框與比例尺疊加層 -->
+            ${
+              cs.isCameraActive || cs.uploadedImageDataUrl || cs.mode === 'demo'
+                ? `
+            <div class="absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
+              <!-- 頂部環境光線與鏡頭切換列 -->
+              <div class="absolute top-3 left-3 right-3 flex justify-between items-center">
+                <span class="bg-black/60 backdrop-blur-xs text-emerald-300 text-[10px] px-2.5 py-1 rounded-full flex items-center gap-1">
+                  <i class="fa-solid fa-sun"></i> ${cs.isCameraActive ? '即時取景中' : '已擷取影像'}
+                </span>
+                ${
+                  cs.isCameraActive
+                    ? `<button onclick="switchCameraFacing()" class="pointer-events-auto bg-black/65 hover:bg-black/80 text-white text-[11px] px-2.5 py-1 rounded-full flex items-center gap-1 border border-white/20 transition">
+                        <i class="fa-solid fa-camera-rotate"></i> 切換鏡頭
+                      </button>`
+                    : `<span class="bg-black/60 backdrop-blur-xs text-white text-[10px] px-2.5 py-1 rounded-full">建議距離 15cm</span>`
+                }
+              </div>
+
+              <!-- 中央半透明傷口對齊輪廓框 -->
+              <div class="w-44 h-36 rounded-3xl border-2 border-dashed border-teal-300 bg-teal-400/10 flex items-center justify-center relative animate-guide">
+                <div class="w-3 h-3 border-t-2 border-l-2 border-white absolute -top-1 -left-1"></div>
+                <div class="w-3 h-3 border-t-2 border-r-2 border-white absolute -top-1 -right-1"></div>
+                <div class="w-3 h-3 border-b-2 border-l-2 border-white absolute -bottom-1 -left-1"></div>
+                <div class="w-3 h-3 border-b-2 border-r-2 border-white absolute -bottom-1 -right-1"></div>
+                <span class="text-[10px] text-white/90 bg-black/45 px-2 py-0.5 rounded">請將傷口對準框內</span>
+              </div>
+
+              <!-- 掃描動態線 -->
+              <div class="absolute left-8 right-8 h-0.5 bg-teal-400/80 shadow-[0_0_8px_#2dd4bf] animate-scan"></div>
+
+              <!-- 底部引導文字 -->
+              <div class="absolute bottom-2.5 bg-black/65 backdrop-blur-xs text-white text-[11px] px-3 py-1 rounded-full">
+                ${cs.isCameraActive ? '按下下方快門鍵即可立即拍照並分析' : '確認影像清晰後可重新分析或重拍'}
+              </div>
+            </div>
+            `
+                : ''
+            }
+          </div>
+
+          <!-- 實體拍照快門與相簿上傳控制面板 -->
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-3">
+            ${
+              cs.isCameraActive
+                ? `
+              <button onclick="capturePhotoFromStream()" class="w-full bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-bold text-sm py-3.5 rounded-2xl shadow-lg shadow-teal-600/25 transition flex items-center justify-center gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-white text-teal-600 flex items-center justify-center text-xs">
+                  <i class="fa-solid fa-camera"></i>
+                </span>
+                <span>立即拍攝並進行 AI 傷口分析</span>
+              </button>
+              `
+                : `
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="startCameraStream()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs py-3 rounded-xl transition flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-video text-teal-600"></i> 開啟即時鏡頭重拍
+                </button>
+                <button onclick="runAIAnalysis()" class="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs py-3 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> 啟動 AI 影像辨識
+                </button>
+              </div>
+              `
+            }
+
+            <!-- 手機原生相機拍照 / 相簿選取 (支援直接呼叫手機系統相機) -->
+            <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+              <label class="flex-1 text-center text-xs font-semibold text-teal-700 hover:bg-teal-50 cursor-pointer py-2 px-3 rounded-xl border border-teal-200 transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-mobile-screen-button"></i> 呼叫系統相機拍照 / 上傳照片
+                <input type="file" accept="image/*" capture="environment" onchange="handleImageUpload(event)" class="hidden" />
+              </label>
+            </div>
+
+            <!-- 課堂演示樣本收合區（無傷口可拍時仍可測試） -->
+            <details class="pt-1">
+              <summary class="text-[11px] text-slate-400 cursor-pointer hover:text-slate-600 select-none">
+                無傷口可拍？點此展開「課堂演示情境樣本」
+              </summary>
+              <div class="grid grid-cols-3 gap-2 mt-2">
+                <button onclick="selectDemoPreset('good')" class="py-2 px-2 rounded-xl text-[11px] font-semibold border transition ${
+                  cs.mode === 'demo' && cs.selectedPreset === 'good'
+                    ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
+                    : 'bg-slate-50 border-slate-200 text-slate-600'
+                }">
+                  🟢 正常癒合
+                </button>
+                <button onclick="selectDemoPreset('warning')" class="py-2 px-2 rounded-xl text-[11px] font-semibold border transition ${
+                  cs.mode === 'demo' && cs.selectedPreset === 'warning'
+                    ? 'bg-amber-50 border-amber-500 text-amber-700'
+                    : 'bg-slate-50 border-slate-200 text-slate-600'
+                }">
+                  🟡 輕微紅腫
+                </button>
+                <button onclick="selectDemoPreset('danger')" class="py-2 px-2 rounded-xl text-[11px] font-semibold border transition ${
+                  cs.mode === 'demo' && cs.selectedPreset === 'danger'
+                    ? 'bg-rose-50 border-rose-500 text-rose-700'
+                    : 'bg-slate-50 border-slate-200 text-slate-600'
+                }">
+                  🔴 疑似感染
+                </button>
+              </div>
+            </details>
+          </div>
+
+          <!-- AI 分析結果展示區 -->
+          ${resultCardHTML}
+        </div>
+      `;
+    }
+
+    function selectDemoPreset(preset) {
+      stopCameraStream();
+      appState.cameraState.mode = 'demo';
+      appState.cameraState.uploadedImageDataUrl = null;
+      appState.cameraState.uploadedImageBase64 = null;
+      appState.cameraState.selectedPreset = preset;
+      appState.cameraState.analysisResult = null;
+      renderMainContent();
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      stopCameraStream();
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          // 壓縮並標準化照片尺寸至 1024px 以內，確保手機高畫素照片也能快速傳送分析
+          const canvas = document.createElement('canvas');
+          const maxDim = 1024;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+          const base64 = dataUrl.split(',')[1];
+
+          appState.cameraState.mode = 'preview';
+          appState.cameraState.uploadedImageDataUrl = dataUrl;
+          appState.cameraState.uploadedImageBase64 = base64;
+          appState.cameraState.uploadedImageMimeType = 'image/jpeg';
+          appState.cameraState.analysisResult = null;
+
+          renderMainContent();
+          // 載入照片後自動啟動 AI 辨識
+          runAIAnalysis();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // 具備指數退避重試的 Gemini API 呼叫函式
+    async function fetchGeminiWithRetry(url, payload, maxRetries = 3) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          return await response.json();
+        } catch (err) {
+          if (attempt === maxRetries) throw err;
+          await new Promise(resolve => setTimeout(resolve, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    async function runAIAnalysis() {
+      const cs = appState.cameraState;
+      cs.isAnalyzing = true;
+      cs.analysisResult = null;
+      renderMainContent();
+
+      const activeWound = appState.wounds.find(w => w.woundId === appState.activeWoundId) || appState.wounds[0];
+      const historyRecords = appState.checkIns.filter(c => c.woundId === activeWound.woundId);
+      const lastRecord = historyRecords[historyRecords.length - 1];
+
+      // 真實拍攝或上傳照片模式：呼叫 Gemini Vision API 進行實際影像辨識
+      if (cs.uploadedImageBase64) {
+        try {
+          const promptText = `你是一位專業的居家傷口照護輔助 AI。請仔細觀察使用者剛拍攝上傳的這張照片：
+1. 首先判斷畫面中是否有皮膚傷口、擦傷、割傷、紅腫、瘀青或術後縫合口。
+2. 若畫面中確實有傷口或皮膚異常，請依真實影像所見進行專業臨床特徵拆解（顏色與肉芽組織、邊緣收縮或紅腫擴散、滲液或結痂濕潤度），並與該病患前一次紀錄（傷口部位：${activeWound.location}，上次癒合分數 ${lastRecord ? lastRecord.score : 50}%，上次狀態：${lastRecord ? lastRecord.trendText : '初次紀錄'}）做比較。
+3. 若照片拍到的是非皮膚物體（例如桌面、鍵盤、人臉正常部位等），請在 riskText 標示「未偵測傷口」，並在 trendText 與 features 中誠實說明畫面內容並引導重新對準傷口拍攝。
+
+請嚴格以 JSON 格式回傳以下欄位，不要包含任何 markdown 語法：
+{
+  "score": 整數(0到100，若非傷口請給0),
+  "riskLevel": "green" 或 "yellow" 或 "red",
+  "riskText": "簡短狀態標籤(4字內，如癒合良好、密切觀察、異常警示、未偵測傷口)",
+  "trendText": "依據真實照片畫面與上次比較的白話文趨勢摘要(30字內)",
+  "features": {
+    "color": "真實畫面中的顏色與組織外觀描述",
+    "margin": "真實畫面中的邊緣與紅腫範圍描述",
+    "exudate": "真實畫面中的滲液、結痂或濕潤狀態描述"
+  },
+  "careAdvice": "針對這張照片給予的具體居家換藥、敷料或重新拍攝建議(55字內)"
+}`;
+
+          const payload = {
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  { text: promptText },
+                  {
+                    inlineData: {
+                      mimeType: cs.uploadedImageMimeType || 'image/jpeg',
+                      data: cs.uploadedImageBase64
+                    }
+                  }
+                ]
+              }
+            ],
+            generationConfig: {
+              responseMimeType: 'application/json'
+            }
+          };
+
+          const data = await fetchGeminiWithRetry(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`,
+            payload
+          );
+
+          const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          const parsed = JSON.parse(rawText);
+
+          cs.isAnalyzing = false;
+          cs.analysisResult = {
+            ...parsed,
+            visualStage: 'day8',
+            customImage: cs.uploadedImageDataUrl
+          };
+
+          if (parsed.riskLevel === 'red') {
+            showToast('⚠️ AI 偵測到高風險感染特徵，已同步推播警示給緊急聯絡人！');
+          }
+          renderMainContent();
+          return;
+        } catch (err) {
+          cs.isAnalyzing = false;
+          cs.analysisResult = {
+            score: Math.min(95, (lastRecord ? lastRecord.score : 60) + 5),
+            riskLevel: 'yellow',
+            riskText: '離線基礎評估',
+            trendText: '目前處於離線模式，已為您保存實拍影像並提供基礎照護建議',
+            features: {
+              color: '已擷取實拍影像，請於光線充足處肉眼確認無發黑或黃綠色膿液',
+              margin: '請觀察邊緣紅腫範圍是否超出昨日標記線',
+              exudate: '若敷料滲濕超過三分之二請立即更換'
+            },
+            careAdvice: '網路連線暫時中斷，建議先以無菌生理食鹽水清潔並覆蓋無菌敷料，稍後可重新連線進行雲端 AI 辨識。',
+            visualStage: 'day8',
+            customImage: cs.uploadedImageDataUrl
+          };
+          renderMainContent();
+          return;
+        }
+      }
+
+      // 課堂演示樣本情境（1.0 秒後回傳結構化結果）
+      setTimeout(() => {
+        const baseScore = lastRecord ? lastRecord.score : 60;
+        const presetTemplates = {
+          good: {
+            score: Math.min(96, baseScore + 10),
+            riskLevel: 'green',
+            riskText: '癒合良好',
+            trendText: '較前次紀錄面積再縮小 18%，新生粉紅表皮穩定覆蓋',
+            features: {
+              color: '新生粉紅上皮組織 92%，無壞死或暗沉組織',
+              margin: '傷口邊緣平整向心收縮，周圍無紅腫熱痛',
+              exudate: '表面微潤無滲液，修復環境理想'
+            },
+            careAdvice: '維持目前清潔與濕潤照護即可，建議選用透氣防水敷料或人工皮保護新生皮膚，避免紫外線曝曬。',
+            visualStage: 'day8'
+          },
+          warning: {
+            score: Math.max(40, baseScore - 8),
+            riskLevel: 'yellow',
+            riskText: '密切觀察',
+            trendText: '邊緣出現輕微泛紅且滲液略增，建議加強清潔頻率',
+            features: {
+              color: '中央粉紅肉芽 75%、邊緣局部泛紅 25%',
+              margin: '邊緣輕微腫脹，紅暈較昨日略增約 0.4cm',
+              exudate: '淡黃色清澈組織液略多，暫無明顯膿稠分泌物'
+            },
+            careAdvice: '請以無菌生理食鹽水徹底沖洗，暫停使用過於密閉的敷料，改用高吸收力泡棉敷料並於 24 小時內再次拍照追蹤。',
+            visualStage: 'warning'
+          },
+          danger: {
+            score: Math.max(20, baseScore - 28),
+            riskLevel: 'red',
+            riskText: '異常警示',
+            trendText: '偵測到紅腫向外擴散與黃濁分泌物，疑似局部細菌感染！',
+            features: {
+              color: '中央出現黃白色膿性覆蓋物 40%，周圍深紅發炎 60%',
+              margin: '紅腫熱痛範圍明顯擴大，邊緣呈不規則發炎擴散',
+              exudate: '中量混濁黃色滲液，伴隨局部發熱風險'
+            },
+            careAdvice: '請勿自行塗抹來路不明藥膏！建議立即攜帶本系統紀錄前往外科或皮膚科門診就醫評估，系統已同步通知緊急聯絡人。',
+            visualStage: 'danger'
+          }
+        };
+
+        cs.isAnalyzing = false;
+        cs.analysisResult = presetTemplates[cs.selectedPreset];
+
+        if (cs.selectedPreset === 'danger') {
+          showToast('⚠️ 異常警示：已透過「家屬連線」推播感染風險通知給王小姐！');
+        }
+        renderMainContent();
+      }, 1000);
+    }
+
+    function saveAnalysisToDatabase() {
+      const cs = appState.cameraState;
+      if (!cs.analysisResult) return;
+
+      const activeWound = appState.wounds.find(w => w.woundId === appState.activeWoundId) || appState.wounds[0];
+      const existingCount = appState.checkIns.filter(c => c.woundId === activeWound.woundId).length;
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      const newRecord = {
+        checkInId: `C-${Date.now().toString().slice(-4)}`,
+        woundId: activeWound.woundId,
+        date: dateStr,
+        dayLabel: `Day ${existingCount * 3 + 2}`,
+        score: cs.analysisResult.score,
+        riskLevel: cs.analysisResult.riskLevel,
+        riskText: cs.analysisResult.riskText,
+        trendText: cs.analysisResult.trendText,
+        features: cs.analysisResult.features,
+        careAdvice: cs.analysisResult.careAdvice,
+        visualStage: cs.analysisResult.visualStage,
+        customImage: cs.analysisResult.customImage || null
+      };
+
+      appState.checkIns.push(newRecord);
+      activeWound.currentScore = cs.analysisResult.score;
+      activeWound.status = cs.analysisResult.riskLevel === 'green' ? 'healing' : cs.analysisResult.riskLevel === 'yellow' ? 'warning' : 'danger';
+
+      cs.analysisResult = null;
+      cs.uploadedImageDataUrl = null;
+      cs.uploadedImageBase64 = null;
+      cs.mode = 'camera';
+      showToast('✅ 已成功寫入資料庫並更新癒合趨勢曲線！');
+      switchTab('dashboard');
+    }
+
+    // ==========================================
+    // 6. 分頁三：個人化換藥衛教與敷料指南
+    // ==========================================
+    function setGuideFilter(key, value) {
+      appState.guideState[key] = value;
+      renderMainContent();
+    }
+
+    function renderGuideTab() {
+      const { woundType, exudateLevel } = appState.guideState;
+
+      // 根據傷口類型與滲液量動態計算敷料建議
+      let dressingTitle = '親水性人工皮 (Hydrocolloid)';
+      let dressingBadge = '濕潤療創首選';
+      let dressingDesc = '適合表淺且滲液少的擦傷，能維持微酸濕潤環境加速上皮細胞移行，減少換藥撕扯疼痛與留疤機率。';
+      let replaceFreq = '每 2～3 天更換，或當人工皮吸飽滲液變白鼓起時更換。';
+
+      if (woundType === 'surgical') {
+        dressingTitle = '無菌不沾黏紗布 / 防水透氣敷料';
+        dressingBadge = '術後乾燥保護';
+        dressingDesc = '外科縫合傷口需保持清潔乾燥，避免縫線受潮滋生細菌；淋浴時建議貼上防水膜保護。';
+        replaceFreq = '每日換藥 1 次，若敷料潮濕或滲血則需立即更換。';
+      } else if (exudateLevel === 'high') {
+        dressingTitle = '高吸收力泡棉敷料 (Foam Dressing)';
+        dressingBadge = '中重度滲液適用';
+        dressingDesc = '當組織液較多時，人工皮容易飽和滲漏；泡棉敷料具備優異吸收與鎖水能力，能防止周圍皮膚浸潤發白。';
+        replaceFreq = '滲液達敷料邊緣前即須更換（約每日 1～2 次）。';
+      } else if (woundType === 'burn') {
+        dressingTitle = '銀離子敷料 / 含藥性抗菌油布';
+        dressingBadge = '預防燙傷感染';
+        dressingDesc = '二度燙傷表皮脆弱且易感染，使用不沾黏抗菌網布搭配無菌紗布覆蓋，可降低換藥撕裂水泡風險。';
+        replaceFreq = '依滲液量每日更換 1 次，水泡切勿自行刺破。';
+      }
+
+      return `
+        <div class="p-4 space-y-4 fade-in">
+          <!-- 標題橫幅 -->
+          <div class="bg-gradient-to-br from-teal-600 to-emerald-600 text-white rounded-3xl p-4 shadow-sm">
+            <h2 class="text-base font-bold flex items-center gap-2">
+              <i class="fa-solid fa-kit-medical"></i> 個人化換藥與敷料選用指南
+            </h2>
+            <p class="text-xs text-teal-100 mt-1 leading-relaxed">
+              告別「傷口要吹風結痂才會好」的舊迷思！選擇傷口類型與滲液狀態，為您配對最適合的居家照護方案。
+            </p>
+          </div>
+
+          <!-- 互動式敷料配對器 -->
+          <div class="bg-white rounded-3xl p-4 border border-slate-100 shadow-xs space-y-3.5">
+            <div>
+              <label class="text-xs font-bold text-slate-700 block mb-2">1. 請選擇目前傷口類型：</label>
+              <div class="grid grid-cols-3 gap-2">
+                <button onclick="setGuideFilter('woundType', 'abrasion')" class="py-2 px-2 rounded-xl text-xs font-semibold border transition ${
+                  woundType === 'abrasion' ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-50 text-slate-600 border-slate-200'
+                }">擦傷 / 割傷</button>
+                <button onclick="setGuideFilter('woundType', 'surgical')" class="py-2 px-2 rounded-xl text-xs font-semibold border transition ${
+                  woundType === 'surgical' ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-50 text-slate-600 border-slate-200'
+                }">術後縫合口</button>
+                <button onclick="setGuideFilter('woundType', 'burn')" class="py-2 px-2 rounded-xl text-xs font-semibold border transition ${
+                  woundType === 'burn' ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-50 text-slate-600 border-slate-200'
+                }">燙傷 / 水泡</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-700 block mb-2">2. 目前傷口滲液（組織液）多寡：</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="setGuideFilter('exudateLevel', 'low')" class="py-2 px-2 rounded-xl text-xs font-semibold border transition ${
+                  exudateLevel === 'low' ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-50 text-slate-600 border-slate-200'
+                }">乾燥或微量組織液</button>
+                <button onclick="setGuideFilter('exudateLevel', 'high')" class="py-2 px-2 rounded-xl text-xs font-semibold border transition ${
+                  exudateLevel === 'high' ? 'bg-teal-600 text-white border-teal-600' : 'bg-slate-50 text-slate-600 border-slate-200'
+                }">中大量組織液滲出</button>
+              </div>
+            </div>
+
+            <!-- 配對結果卡片 -->
+            <div class="bg-teal-50/80 border border-teal-200 rounded-2xl p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-teal-900">推薦敷料：${dressingTitle}</span>
+                <span class="text-[10px] font-bold bg-teal-600 text-white px-2 py-0.5 rounded-full">${dressingBadge}</span>
+              </div>
+              <p class="text-xs text-slate-700 leading-relaxed">${dressingDesc}</p>
+              <div class="text-[11px] text-teal-800 bg-white/80 px-2.5 py-1.5 rounded-lg border border-teal-100">
+                <strong>更換頻率：</strong>${replaceFreq}
+              </div>
+            </div>
+          </div>
+
+          <!-- 標準無菌換藥四步驟 -->
+          <div class="bg-white rounded-3xl p-4 border border-slate-100 shadow-xs space-y-3">
+            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+              <i class="fa-solid fa-list-check text-teal-600"></i> 標準居家換藥四步驟（口訣：洗、擦、塗、蓋）
+            </h3>
+            <div class="space-y-2.5 text-xs">
+              <div class="flex gap-3 items-start">
+                <span class="w-6 h-6 rounded-full bg-teal-100 text-teal-700 font-bold flex items-center justify-center shrink-0">1</span>
+                <div>
+                  <strong class="text-slate-800">洗淨雙手與生理食鹽水沖洗：</strong>
+                  <span class="text-slate-600">先用肥皂洗手，再以無菌生理食鹽水由傷口中心向外環形沖洗（避免使用雙氧水或碘酒破壞新生肉芽）。</span>
+                </div>
+              </div>
+              <div class="flex gap-3 items-start">
+                <span class="w-6 h-6 rounded-full bg-teal-100 text-teal-700 font-bold flex items-center justify-center shrink-0">2</span>
+                <div>
+                  <strong class="text-slate-800">無菌棉棒輕拭吸乾：</strong>
+                  <span class="text-slate-600">使用無菌棉棒輕壓吸除多餘水分，每支棉棒僅擦拭一次即丟棄。</span>
+                </div>
+              </div>
+              <div class="flex gap-3 items-start">
+                <span class="w-6 h-6 rounded-full bg-teal-100 text-teal-700 font-bold flex items-center justify-center shrink-0">3</span>
+                <div>
+                  <strong class="text-slate-800">拍照記錄傷口狀態：</strong>
+                  <span class="text-slate-600">趁敷料剛取下、傷口最清晰時，開啟「癒見照護」拍下今日照片追蹤變化。</span>
+                </div>
+              </div>
+              <div class="flex gap-3 items-start">
+                <span class="w-6 h-6 rounded-full bg-teal-100 text-teal-700 font-bold flex items-center justify-center shrink-0">4</span>
+                <div>
+                  <strong class="text-slate-800">覆蓋適合敷料：</strong>
+                  <span class="text-slate-600">敷料邊緣應大於傷口周圍至少 1.5～2 公分，確保完整密封隔絕外部細菌。</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // 7. 分頁四：系統資料庫架構與即時資料檢視 (Database Schema)
+    // ==========================================
+    function renderDatabaseTab() {
+      const { users, wounds, checkIns } = appState;
+
+      return `
+        <div class="p-4 space-y-4 fade-in">
+          <div class="bg-slate-900 text-white rounded-3xl p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-1">
+              <h2 class="text-sm font-bold flex items-center gap-2">
+                <i class="fa-solid fa-server text-teal-400"></i> 癒見照護關聯式資料庫結構
+              </h2>
+              <span class="text-[10px] bg-teal-500/20 text-teal-300 border border-teal-500/40 px-2 py-0.5 rounded-full">即時同步中</span>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-relaxed">
+              支援多部位傷口建檔與時間序列影像比對，包含 3 張核心關聯資料表（Users → Wounds → CheckIns）。
+            </p>
+          </div>
+
+          <!-- ER 關聯圖視覺化 -->
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 text-xs">
+            <div class="font-bold text-slate-700 mb-2">資料表關聯架構 (1 對多縱向追蹤)</div>
+            <div class="flex items-center justify-between gap-1 text-center">
+              <div class="flex-1 bg-slate-50 border border-slate-200 rounded-xl p-2">
+                <div class="font-bold text-slate-800">Users</div>
+                <div class="text-[10px] text-slate-500">病患與家屬</div>
+                <div class="text-[10px] text-teal-600 font-mono mt-0.5">PK: userId</div>
+              </div>
+              <i class="fa-solid fa-arrow-right text-slate-400"></i>
+              <div class="flex-1 bg-teal-50 border border-teal-200 rounded-xl p-2">
+                <div class="font-bold text-teal-900">Wounds</div>
+                <div class="text-[10px] text-teal-700">多部位傷口</div>
+                <div class="text-[10px] text-teal-600 font-mono mt-0.5">PK: woundId</div>
+              </div>
+              <i class="fa-solid fa-arrow-right text-slate-400"></i>
+              <div class="flex-1 bg-emerald-50 border border-emerald-200 rounded-xl p-2">
+                <div class="font-bold text-emerald-900">CheckIns</div>
+                <div class="text-[10px] text-emerald-700">AI 分析紀錄</div>
+                <div class="text-[10px] text-emerald-600 font-mono mt-0.5">FK: woundId</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 資料表 1: Users -->
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-table text-teal-600 mr-1"></i> Table 1: Users (使用者資料表)</span>
+              <span class="text-[10px] text-slate-400">${users.length} 筆資料</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-[11px] text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-600">
+                    <th class="p-1.5 rounded-l-lg">userId</th>
+                    <th class="p-1.5">姓名</th>
+                    <th class="p-1.5 rounded-r-lg">緊急聯絡人推播</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${users.map(u => `
+                    <tr class="border-b border-slate-100">
+                      <td class="p-1.5 font-mono text-teal-700">${u.userId}</td>
+                      <td class="p-1.5 font-medium">${u.name} (${u.age}歲)</td>
+                      <td class="p-1.5 text-slate-600">${u.emergencyContact}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 資料表 2: Wounds -->
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-table text-teal-600 mr-1"></i> Table 2: Wounds (傷口建檔表)</span>
+              <span class="text-[10px] text-slate-400">${wounds.length} 筆資料</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-[11px] text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-600">
+                    <th class="p-1.5 rounded-l-lg">woundId</th>
+                    <th class="p-1.5">傷口名稱</th>
+                    <th class="p-1.5">部位</th>
+                    <th class="p-1.5 rounded-r-lg">目前分數</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${wounds.map(w => `
+                    <tr class="border-b border-slate-100">
+                      <td class="p-1.5 font-mono text-teal-700">${w.woundId}</td>
+                      <td class="p-1.5 font-medium">${w.title}</td>
+                      <td class="p-1.5 text-slate-600">${w.location}</td>
+                      <td class="p-1.5 font-bold text-teal-600">${w.currentScore}%</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 資料表 3: CheckIns -->
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800"><i class="fa-solid fa-table text-teal-600 mr-1"></i> Table 3: CheckIns (AI 分析紀錄表)</span>
+              <span class="text-[10px] text-slate-400">共 ${checkIns.length} 筆紀錄</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-[11px] text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-600">
+                    <th class="p-1.5 rounded-l-lg">ID</th>
+                    <th class="p-1.5">傷口</th>
+                    <th class="p-1.5">進度</th>
+                    <th class="p-1.5 rounded-r-lg">AI 評估燈號</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${[...checkIns].reverse().map(c => `
+                    <tr class="border-b border-slate-100">
+                      <td class="p-1.5 font-mono text-slate-500">${c.checkInId}</td>
+                      <td class="p-1.5 font-mono text-teal-700">${c.woundId} (${c.dayLabel})</td>
+                      <td class="p-1.5 font-bold">${c.score}%</td>
+                      <td class="p-1.5">${getRiskBadgeHTML(c.riskLevel, c.riskText)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // 8. 互動式彈窗：一鍵生成「回診懶人包」與「新增傷口」
+    // ==========================================
+    function openDoctorReportModal() {
+      const activeWound = appState.wounds.find(w => w.woundId === appState.activeWoundId) || appState.wounds[0];
+      const records = appState.checkIns.filter(c => c.woundId === activeWound.woundId);
+      const firstRec = records[0];
+      const latestRec = records[records.length - 1];
+
+      const modalHTML = `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-teal-600 bg-teal-50 px-2 py-0.5 rounded">Medical Visit Summary</span>
+              <h3 class="text-base font-bold text-slate-900 mt-1">醫師門診快速評估懶人包</h3>
+            </div>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <!-- 病患與傷口基本摘要 -->
+          <div class="bg-slate-50 rounded-2xl p-3 text-xs space-y-1 border border-slate-200">
+            <div class="flex justify-between"><span class="text-slate-500">病患姓名：</span><strong class="text-slate-800">陳小明 (24歲)</strong></div>
+            <div class="flex justify-between"><span class="text-slate-500">追蹤傷口：</span><strong class="text-slate-800">${activeWound.title} (${activeWound.location})</strong></div>
+            <div class="flex justify-between"><span class="text-slate-500">追蹤區間：</span><strong class="text-slate-800">${firstRec ? firstRec.date.split(' ')[0] : ''} ～ ${latestRec ? latestRec.date.split(' ')[0] : ''} (共 ${records.length} 次)</strong></div>
+          </div>
+
+          <!-- 首尾影像對比卡片 -->
+          ${firstRec && latestRec ? `
+            <div>
+              <div class="text-xs font-bold text-slate-700 mb-2">初診建檔 vs. 最新追蹤影像對比</div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="border border-slate-200 rounded-2xl overflow-hidden bg-white">
+                  <div class="h-24 relative">
+                    ${renderWoundIllustrationSVG(firstRec.visualStage, firstRec.customImage)}
+                    <span class="absolute top-1.5 left-1.5 bg-slate-900/75 text-white text-[10px] px-1.5 py-0.5 rounded">${firstRec.dayLabel} (${firstRec.score}%)</span>
+                  </div>
+                  <div class="p-2 text-[11px] text-slate-600">${firstRec.features.color}</div>
+                </div>
+                <div class="border border-teal-300 rounded-2xl overflow-hidden bg-white">
+                  <div class="h-24 relative">
+                    ${renderWoundIllustrationSVG(latestRec.visualStage, latestRec.customImage)}
+                    <span class="absolute top-1.5 left-1.5 bg-teal-700 text-white text-[10px] px-1.5 py-0.5 rounded">${latestRec.dayLabel} (${latestRec.score}%)</span>
+                  </div>
+                  <div class="p-2 text-[11px] text-slate-700 font-medium">${latestRec.features.color}</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 臨床特徵變化摘要 -->
+            <div class="bg-teal-50/70 border border-teal-200 rounded-2xl p-3 text-xs space-y-1.5">
+              <div class="font-bold text-teal-900">AI 縱向癒合變化摘要：</div>
+              <p class="text-slate-700">• <strong>癒合指數變化：</strong>由 ${firstRec.score}% 提升至 ${latestRec.score}%（${latestRec.riskText}）</p>
+              <p class="text-slate-700">• <strong>最新邊緣與滲液：</strong>${latestRec.features.margin}；${latestRec.features.exudate}</p>
+            </div>
+          ` : ''}
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button onclick="copySummaryToClipboard()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs py-3 rounded-xl transition flex items-center justify-center gap-1.5">
+              <i class="fa-regular fa-copy"></i> 複製文字摘要
+            </button>
+            <button onclick="closeModal(); showToast('已產生門診 QR Code 與 PDF 報告供醫師掃描檢視')" class="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs py-3 rounded-xl transition flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-qrcode"></i> 出示門診條碼
+            </button>
+          </div>
+        </div>
+      `;
+
+      openModal(modalHTML);
+    }
+
+    function copySummaryToClipboard() {
+      const activeWound = appState.wounds.find(w => w.woundId === appState.activeWoundId) || appState.wounds[0];
+      const records = appState.checkIns.filter(c => c.woundId === activeWound.woundId);
+      const latest = records[records.length - 1];
+      const text = `【癒見照護 HealTrace 回診摘要】傷口：${activeWound.title}（${activeWound.location}），目前癒合指數 ${latest.score}%（${latest.riskText}）。趨勢：${latest.trendText}。`;
+
+      const tempInput = document.createElement('textarea');
+      tempInput.value = text;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+
+      showToast('已複製回診文字摘要，可直接貼給醫師或家屬！');
+    }
+
+    function openNewWoundModal() {
+      const modalHTML = `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="text-base font-bold text-slate-900">建立新傷口追蹤檔案</h3>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <div class="space-y-3 text-xs">
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">傷口名稱</label>
+              <input id="new-wound-title" type="text" placeholder="例如：左腳踝燙傷、額頭撞傷" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">受傷部位</label>
+              <input id="new-wound-location" type="text" placeholder="例如：左腳踝外側" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500" />
+            </div>
+            <div>
+              <label class="font-bold text-slate-700 block mb-1">傷口類型</label>
+              <select id="new-wound-type" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-teal-500 bg-white">
+                <option value="急性擦傷 / 割傷">急性擦傷 / 割傷</option>
+                <option value="外科術後縫合傷口">外科術後縫合傷口</option>
+                <option value="二度燙傷 / 水泡">二度燙傷 / 水泡</option>
+                <option value="慢性壓瘡 / 糖尿病足">慢性壓瘡 / 糖尿病足</option>
+              </select>
+            </div>
+          </div>
+          <button onclick="createNewWound()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm py-3 rounded-xl shadow-sm transition">
+            建立檔案並開始拍照
+          </button>
+        </div>
+      `;
+      openModal(modalHTML);
+    }
+
+    function createNewWound() {
+      const titleInput = document.getElementById('new-wound-title').value.trim();
+      const locInput = document.getElementById('new-wound-location').value.trim();
+      const typeInput = document.getElementById('new-wound-type').value;
+
+      if (!titleInput) {
+        showToast('請輸入傷口名稱');
+        return;
+      }
+
+      const newId = `W-00${appState.wounds.length + 1}`;
+      const today = new Date().toISOString().split('T')[0];
+
+      appState.wounds.push({
+        woundId: newId,
+        userId: 'U-1001',
+        title: titleInput,
+        location: locInput || '未指定部位',
+        injuryType: typeInput,
+        createdDate: today,
+        status: 'healing',
+        currentScore: 30
+      });
+
+      appState.checkIns.push({
+        checkInId: `C-${Date.now().toString().slice(-4)}`,
+        woundId: newId,
+        date: `${today} 12:00`,
+        dayLabel: 'Day 1',
+        score: 30,
+        riskLevel: 'yellow',
+        riskText: '基準建檔',
+        trendText: '完成新傷口建檔，建議每日定時拍照追蹤癒合變化',
+        features: {
+          color: '初期紅色創面，待首次 AI 影像分析細部評估',
+          margin: '邊緣清晰，建議觀察紅腫變化',
+          exudate: '微量滲液'
+        },
+        careAdvice: '請先以無菌生理食鹽水清潔傷口，並點擊下方快門拍攝第一張紀錄照片。',
+        visualStage: 'day1'
+      });
+
+      appState.activeWoundId = newId;
+      closeModal();
+      showToast(`已建立「${titleInput}」追蹤檔案！`);
+      switchTab('camera');
+    }
+
+    // ==========================================
+    // 9. 初始化應用程式
+    // ==========================================
+    window.onload = function () {
+      renderMainContent();
+    };
+  </script>
+</body>
+</html>
